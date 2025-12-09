@@ -92,6 +92,8 @@ status:
   daemonEndpoints:
     kubeletEndpoint:
       Port: 1
+  declaredFeatures:
+  - declaredFeaturesValue
   features:
     supplementalGroupsPolicy: true
   images:
@@ -108,6 +110,8 @@ status:
     machineID: machineIDValue
     operatingSystem: operatingSystemValue
     osImage: osImageValue
+    swap:
+      capacity: 1
     systemUUID: systemUUIDValue
   phase: phaseValue
   runtimeHandlers:

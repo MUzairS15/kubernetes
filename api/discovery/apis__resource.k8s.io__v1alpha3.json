@@ -4,11 +4,11 @@
   "kind": "APIResourceList",
   "resources": [
     {
-      "kind": "DeviceClass",
-      "name": "deviceclasses",
+      "kind": "DeviceTaintRule",
+      "name": "devicetaintrules",
       "namespaced": false,
-      "singularName": "deviceclass",
-      "storageVersionHash": "12soGlw2WzE=",
+      "singularName": "devicetaintrule",
+      "storageVersionHash": "DJ3UJ0fj8MI=",
       "verbs": [
         "create",
         "delete",
@@ -21,93 +21,14 @@
       ]
     },
     {
-      "kind": "PodSchedulingContext",
-      "name": "podschedulingcontexts",
-      "namespaced": true,
-      "singularName": "podschedulingcontext",
-      "storageVersionHash": "SkSsa067T7g=",
-      "verbs": [
-        "create",
-        "delete",
-        "deletecollection",
-        "get",
-        "list",
-        "patch",
-        "update",
-        "watch"
-      ]
-    },
-    {
-      "kind": "PodSchedulingContext",
-      "name": "podschedulingcontexts/status",
-      "namespaced": true,
+      "kind": "DeviceTaintRule",
+      "name": "devicetaintrules/status",
+      "namespaced": false,
       "singularName": "",
       "verbs": [
         "get",
         "patch",
         "update"
-      ]
-    },
-    {
-      "kind": "ResourceClaim",
-      "name": "resourceclaims",
-      "namespaced": true,
-      "singularName": "resourceclaim",
-      "storageVersionHash": "ozQSw6/HyJ4=",
-      "verbs": [
-        "create",
-        "delete",
-        "deletecollection",
-        "get",
-        "list",
-        "patch",
-        "update",
-        "watch"
-      ]
-    },
-    {
-      "kind": "ResourceClaim",
-      "name": "resourceclaims/status",
-      "namespaced": true,
-      "singularName": "",
-      "verbs": [
-        "get",
-        "patch",
-        "update"
-      ]
-    },
-    {
-      "kind": "ResourceClaimTemplate",
-      "name": "resourceclaimtemplates",
-      "namespaced": true,
-      "singularName": "resourceclaimtemplate",
-      "storageVersionHash": "lbw3G0J+kqQ=",
-      "verbs": [
-        "create",
-        "delete",
-        "deletecollection",
-        "get",
-        "list",
-        "patch",
-        "update",
-        "watch"
-      ]
-    },
-    {
-      "kind": "ResourceSlice",
-      "name": "resourceslices",
-      "namespaced": false,
-      "singularName": "resourceslice",
-      "storageVersionHash": "8Uqm6frD4H0=",
-      "verbs": [
-        "create",
-        "delete",
-        "deletecollection",
-        "get",
-        "list",
-        "patch",
-        "update",
-        "watch"
       ]
     }
   ]

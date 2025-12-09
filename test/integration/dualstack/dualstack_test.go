@@ -45,20 +45,27 @@ import (
 func TestCreateServiceSingleStackIPv4(t *testing.T) {
 	for _, enableMultiServiceCIDR := range []bool{false, true} {
 		for _, disableAllocatorDualWrite := range []bool{false, true} {
+			if !enableMultiServiceCIDR && disableAllocatorDualWrite {
+				// Inavlid configuration: DisableAllocatorDualWrite depends on MultiServiceCIDR
+				continue
+			}
 			t.Run(fmt.Sprintf("MultiServiceCIDR=%v DisableAllocatorDualWrite=%v", enableMultiServiceCIDR, disableAllocatorDualWrite), func(t *testing.T) {
 				// Create an IPv4 single stack control-plane
 				tCtx := ktesting.Init(t)
 				etcdOptions := framework.SharedEtcd()
 				apiServerOptions := kubeapiservertesting.NewDefaultTestServerOptions()
+				flags := []string{
+					"--service-cluster-ip-range=10.0.0.0/16",
+					"--advertise-address=10.1.1.1",
+					"--disable-admission-plugins=ServiceAccount",
+					fmt.Sprintf("--feature-gates=%s=%v,%s=%v", features.MultiCIDRServiceAllocator, enableMultiServiceCIDR, features.DisableAllocatorDualWrite, disableAllocatorDualWrite),
+				}
+				if !enableMultiServiceCIDR || !disableAllocatorDualWrite {
+					flags = append(flags, "--emulated-version=1.33")
+				}
 				s := kubeapiservertesting.StartTestServerOrDie(t,
 					apiServerOptions,
-					[]string{
-						fmt.Sprintf("--runtime-config=networking.k8s.io/v1beta1=%v", enableMultiServiceCIDR),
-						"--service-cluster-ip-range=10.0.0.0/16",
-						"--advertise-address=10.1.1.1",
-						"--disable-admission-plugins=ServiceAccount",
-						fmt.Sprintf("--feature-gates=%s=%v,%s=%v", features.MultiCIDRServiceAllocator, enableMultiServiceCIDR, features.DisableAllocatorDualWrite, disableAllocatorDualWrite),
-					},
+					flags,
 					etcdOptions)
 				defer s.TearDownFn()
 
@@ -289,20 +296,27 @@ func TestCreateServiceSingleStackIPv4(t *testing.T) {
 func TestCreateServiceSingleStackIPv6(t *testing.T) {
 	for _, enableMultiServiceCIDR := range []bool{false, true} {
 		for _, disableAllocatorDualWrite := range []bool{false, true} {
+			if !enableMultiServiceCIDR && disableAllocatorDualWrite {
+				// Inavlid configuration: DisableAllocatorDualWrite depends on MultiServiceCIDR
+				continue
+			}
 			t.Run(fmt.Sprintf("MultiServiceCIDR=%v DisableAllocatorDualWrite=%v", enableMultiServiceCIDR, disableAllocatorDualWrite), func(t *testing.T) {
 				// Create an IPv6 only control-plane
 				tCtx := ktesting.Init(t)
 				etcdOptions := framework.SharedEtcd()
 				apiServerOptions := kubeapiservertesting.NewDefaultTestServerOptions()
+				flags := []string{
+					"--service-cluster-ip-range=2001:db8:1::/108",
+					"--advertise-address=2001:db8::10",
+					"--disable-admission-plugins=ServiceAccount",
+					fmt.Sprintf("--feature-gates=%s=%v,%s=%v", features.MultiCIDRServiceAllocator, enableMultiServiceCIDR, features.DisableAllocatorDualWrite, disableAllocatorDualWrite),
+				}
+				if !enableMultiServiceCIDR || !disableAllocatorDualWrite {
+					flags = append(flags, "--emulated-version=1.33")
+				}
 				s := kubeapiservertesting.StartTestServerOrDie(t,
 					apiServerOptions,
-					[]string{
-						fmt.Sprintf("--runtime-config=networking.k8s.io/v1beta1=%v", enableMultiServiceCIDR),
-						"--service-cluster-ip-range=2001:db8:1::/112",
-						"--advertise-address=2001:db8::10",
-						"--disable-admission-plugins=ServiceAccount",
-						fmt.Sprintf("--feature-gates=%s=%v,%s=%v", features.MultiCIDRServiceAllocator, enableMultiServiceCIDR, features.DisableAllocatorDualWrite, disableAllocatorDualWrite),
-					},
+					flags,
 					etcdOptions)
 				defer s.TearDownFn()
 
@@ -520,20 +534,27 @@ func TestCreateServiceSingleStackIPv6(t *testing.T) {
 func TestCreateServiceDualStackIPv4IPv6(t *testing.T) {
 	for _, enableMultiServiceCIDR := range []bool{false, true} {
 		for _, disableAllocatorDualWrite := range []bool{false, true} {
+			if !enableMultiServiceCIDR && disableAllocatorDualWrite {
+				// Inavlid configuration: DisableAllocatorDualWrite depends on MultiServiceCIDR
+				continue
+			}
 			t.Run(fmt.Sprintf("MultiServiceCIDR=%v DisableAllocatorDualWrite=%v", enableMultiServiceCIDR, disableAllocatorDualWrite), func(t *testing.T) {
 				// Create an IPv4IPv6 dual stack control-plane
 				tCtx := ktesting.Init(t)
 				etcdOptions := framework.SharedEtcd()
 				apiServerOptions := kubeapiservertesting.NewDefaultTestServerOptions()
+				flags := []string{
+					"--service-cluster-ip-range=10.0.0.0/16,2001:db8:1::/108",
+					"--advertise-address=10.0.0.1",
+					"--disable-admission-plugins=ServiceAccount",
+					fmt.Sprintf("--feature-gates=%s=%v,%s=%v", features.MultiCIDRServiceAllocator, enableMultiServiceCIDR, features.DisableAllocatorDualWrite, disableAllocatorDualWrite),
+				}
+				if !enableMultiServiceCIDR || !disableAllocatorDualWrite {
+					flags = append(flags, "--emulated-version=1.33")
+				}
 				s := kubeapiservertesting.StartTestServerOrDie(t,
 					apiServerOptions,
-					[]string{
-						fmt.Sprintf("--runtime-config=networking.k8s.io/v1beta1=%v", enableMultiServiceCIDR),
-						"--service-cluster-ip-range=10.0.0.0/16,2001:db8:1::/112",
-						"--advertise-address=10.0.0.1",
-						"--disable-admission-plugins=ServiceAccount",
-						fmt.Sprintf("--feature-gates=%s=%v,%s=%v", features.MultiCIDRServiceAllocator, enableMultiServiceCIDR, features.DisableAllocatorDualWrite, disableAllocatorDualWrite),
-					},
+					flags,
 					etcdOptions)
 				defer s.TearDownFn()
 
@@ -799,20 +820,27 @@ func TestCreateServiceDualStackIPv4IPv6(t *testing.T) {
 func TestCreateServiceDualStackIPv6IPv4(t *testing.T) {
 	for _, enableMultiServiceCIDR := range []bool{false, true} {
 		for _, disableAllocatorDualWrite := range []bool{false, true} {
+			if !enableMultiServiceCIDR && disableAllocatorDualWrite {
+				// Inavlid configuration: DisableAllocatorDualWrite depends on MultiServiceCIDR
+				continue
+			}
 			t.Run(fmt.Sprintf("MultiServiceCIDR=%v DisableAllocatorDualWrite=%v", enableMultiServiceCIDR, disableAllocatorDualWrite), func(t *testing.T) {
 				// Create an IPv6IPv4 dual stack control-plane
 				tCtx := ktesting.Init(t)
 				etcdOptions := framework.SharedEtcd()
 				apiServerOptions := kubeapiservertesting.NewDefaultTestServerOptions()
+				flags := []string{
+					"--service-cluster-ip-range=2001:db8:1::/108,10.0.0.0/16",
+					"--advertise-address=2001:db8::10",
+					"--disable-admission-plugins=ServiceAccount",
+					fmt.Sprintf("--feature-gates=%s=%v,%s=%v", features.MultiCIDRServiceAllocator, enableMultiServiceCIDR, features.DisableAllocatorDualWrite, disableAllocatorDualWrite),
+				}
+				if !enableMultiServiceCIDR || !disableAllocatorDualWrite {
+					flags = append(flags, "--emulated-version=1.33")
+				}
 				s := kubeapiservertesting.StartTestServerOrDie(t,
 					apiServerOptions,
-					[]string{
-						fmt.Sprintf("--runtime-config=networking.k8s.io/v1beta1=%v", enableMultiServiceCIDR),
-						"--service-cluster-ip-range=2001:db8:1::/112,10.0.0.0/16",
-						"--advertise-address=2001:db8::10",
-						"--disable-admission-plugins=ServiceAccount",
-						fmt.Sprintf("--feature-gates=%s=%v,%s=%v", features.MultiCIDRServiceAllocator, enableMultiServiceCIDR, features.DisableAllocatorDualWrite, disableAllocatorDualWrite),
-					},
+					flags,
 					etcdOptions)
 				defer s.TearDownFn()
 
@@ -1038,7 +1066,7 @@ func TestUpgradeDowngrade(t *testing.T) {
 	s := kubeapiservertesting.StartTestServerOrDie(t,
 		apiServerOptions,
 		[]string{
-			"--service-cluster-ip-range=10.0.0.0/16,2001:db8:1::/112",
+			"--service-cluster-ip-range=10.0.0.0/16,2001:db8:1::/108",
 			"--advertise-address=10.0.0.1",
 			"--disable-admission-plugins=ServiceAccount",
 		},
@@ -1149,7 +1177,7 @@ func TestConvertToFromExternalName(t *testing.T) {
 	s := kubeapiservertesting.StartTestServerOrDie(t,
 		apiServerOptions,
 		[]string{
-			"--service-cluster-ip-range=10.0.0.0/16,2001:db8:1::/112",
+			"--service-cluster-ip-range=10.0.0.0/16,2001:db8:1::/108",
 			"--advertise-address=10.0.0.1",
 			"--disable-admission-plugins=ServiceAccount",
 		},
@@ -1238,7 +1266,7 @@ func TestPreferDualStack(t *testing.T) {
 	s := kubeapiservertesting.StartTestServerOrDie(t,
 		apiServerOptions,
 		[]string{
-			"--service-cluster-ip-range=10.0.0.0/16,2001:db8:1::/112",
+			"--service-cluster-ip-range=10.0.0.0/16,2001:db8:1::/108",
 			"--advertise-address=10.0.0.1",
 			"--disable-admission-plugins=ServiceAccount",
 		},
@@ -1484,7 +1512,7 @@ func TestUpgradeServicePreferToDualStack(t *testing.T) {
 	sharedEtcd := framework.SharedEtcd()
 	tCtx := ktesting.Init(t)
 
-	// Create an IPv4 only dual stack control-plane
+	// Create an IPv4 only control-plane
 	apiServerOptions := kubeapiservertesting.NewDefaultTestServerOptions()
 	s := kubeapiservertesting.StartTestServerOrDie(t,
 		apiServerOptions,
@@ -1532,6 +1560,10 @@ func TestUpgradeServicePreferToDualStack(t *testing.T) {
 		},
 	}
 
+	// create a copy of the service so we can test creating it again after reconfiguring the control plane
+	svcDual := svc.DeepCopy()
+	svcDual.Name = "svc-dual"
+
 	// create the service
 	_, err = client.CoreV1().Services(metav1.NamespaceDefault).Create(tCtx, svc, metav1.CreateOptions{})
 	if err != nil {
@@ -1552,7 +1584,7 @@ func TestUpgradeServicePreferToDualStack(t *testing.T) {
 	s = kubeapiservertesting.StartTestServerOrDie(t,
 		apiServerOptions,
 		[]string{
-			"--service-cluster-ip-range=192.168.0.0/24,2001:db8:1::/112",
+			"--service-cluster-ip-range=192.168.0.0/24,2001:db8:1::/108",
 			"--disable-admission-plugins=ServiceAccount",
 		},
 		sharedEtcd)
@@ -1582,9 +1614,25 @@ func TestUpgradeServicePreferToDualStack(t *testing.T) {
 	if err = validateServiceAndClusterIPFamily(svc, []v1.IPFamily{v1.IPv4Protocol}); err != nil {
 		t.Fatalf("Unexpected error validating the service %s %v", svc.Name, err)
 	}
+	// validate that new services created with prefer dual are now dual stack
+
+	// create the service
+	_, err = client.CoreV1().Services(metav1.NamespaceDefault).Create(tCtx, svcDual, metav1.CreateOptions{})
+	if err != nil {
+		t.Fatalf("Unexpected error: %v", err)
+	}
+	// validate the service was created correctly
+	svcDual, err = client.CoreV1().Services(metav1.NamespaceDefault).Get(tCtx, svcDual.Name, metav1.GetOptions{})
+	if err != nil {
+		t.Fatalf("Unexpected error to get the service %s %v", svcDual.Name, err)
+	}
+	// service should be dual stack
+	if err = validateServiceAndClusterIPFamily(svcDual, []v1.IPFamily{v1.IPv4Protocol, v1.IPv6Protocol}); err != nil {
+		t.Fatalf("Unexpected error validating the service %s %v", svcDual.Name, err)
+	}
 }
 
-func TestDowngradeServicePreferToDualStack(t *testing.T) {
+func TestDowngradeServicePreferFromDualStack(t *testing.T) {
 	tCtx := ktesting.Init(t)
 
 	// Create a dual stack control-plane
@@ -1593,7 +1641,7 @@ func TestDowngradeServicePreferToDualStack(t *testing.T) {
 	s := kubeapiservertesting.StartTestServerOrDie(t,
 		apiServerOptions,
 		[]string{
-			"--service-cluster-ip-range=192.168.0.0/24,2001:db8:1::/112",
+			"--service-cluster-ip-range=192.168.0.0/24,2001:db8:1::/108",
 			"--advertise-address=10.0.0.1",
 			"--disable-admission-plugins=ServiceAccount",
 		},
@@ -1634,6 +1682,11 @@ func TestDowngradeServicePreferToDualStack(t *testing.T) {
 			},
 		},
 	}
+
+	// create a copy of the service so we can test creating it again after reconfiguring the control plane
+	svcSingle := svc.DeepCopy()
+	svcSingle.Name = "svc-single"
+
 	// create the service
 	_, err = client.CoreV1().Services(metav1.NamespaceDefault).Create(tCtx, svc, metav1.CreateOptions{})
 	if err != nil {
@@ -1683,6 +1736,23 @@ func TestDowngradeServicePreferToDualStack(t *testing.T) {
 	// service should remain dual stack
 	if err = validateServiceAndClusterIPFamily(svc, []v1.IPFamily{v1.IPv4Protocol, v1.IPv6Protocol}); err != nil {
 		t.Fatalf("Unexpected error validating the service %s %v", svc.Name, err)
+	}
+
+	// validate that new services created with prefer dual are now single stack
+
+	// create the service
+	_, err = client.CoreV1().Services(metav1.NamespaceDefault).Create(tCtx, svcSingle, metav1.CreateOptions{})
+	if err != nil {
+		t.Fatalf("Unexpected error: %v", err)
+	}
+	// validate the service was created correctly
+	svcSingle, err = client.CoreV1().Services(metav1.NamespaceDefault).Get(tCtx, svcSingle.Name, metav1.GetOptions{})
+	if err != nil {
+		t.Fatalf("Unexpected error to get the service %s %v", svcSingle.Name, err)
+	}
+	// service should be single stack
+	if err = validateServiceAndClusterIPFamily(svcSingle, []v1.IPFamily{v1.IPv4Protocol}); err != nil {
+		t.Fatalf("Unexpected error validating the service %s %v", svcSingle.Name, err)
 	}
 }
 

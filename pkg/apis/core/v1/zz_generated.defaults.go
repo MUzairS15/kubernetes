@@ -48,6 +48,7 @@ func RegisterDefaults(scheme *runtime.Scheme) error {
 	scheme.AddTypeDefaultingFunc(&corev1.PersistentVolumeList{}, func(obj interface{}) { SetObjectDefaults_PersistentVolumeList(obj.(*corev1.PersistentVolumeList)) })
 	scheme.AddTypeDefaultingFunc(&corev1.Pod{}, func(obj interface{}) { SetObjectDefaults_Pod(obj.(*corev1.Pod)) })
 	scheme.AddTypeDefaultingFunc(&corev1.PodList{}, func(obj interface{}) { SetObjectDefaults_PodList(obj.(*corev1.PodList)) })
+	scheme.AddTypeDefaultingFunc(&corev1.PodLogOptions{}, func(obj interface{}) { SetObjectDefaults_PodLogOptions(obj.(*corev1.PodLogOptions)) })
 	scheme.AddTypeDefaultingFunc(&corev1.PodStatusResult{}, func(obj interface{}) { SetObjectDefaults_PodStatusResult(obj.(*corev1.PodStatusResult)) })
 	scheme.AddTypeDefaultingFunc(&corev1.PodTemplate{}, func(obj interface{}) { SetObjectDefaults_PodTemplate(obj.(*corev1.PodTemplate)) })
 	scheme.AddTypeDefaultingFunc(&corev1.PodTemplateList{}, func(obj interface{}) { SetObjectDefaults_PodTemplateList(obj.(*corev1.PodTemplateList)) })
@@ -309,6 +310,12 @@ func SetObjectDefaults_Pod(in *corev1.Pod) {
 				if b.ValueFrom.FieldRef != nil {
 					SetDefaults_ObjectFieldSelector(b.ValueFrom.FieldRef)
 				}
+				if b.ValueFrom.FileKeyRef != nil {
+					if b.ValueFrom.FileKeyRef.Optional == nil {
+						var ptrVar1 bool = false
+						b.ValueFrom.FileKeyRef.Optional = &ptrVar1
+					}
+				}
 			}
 		}
 		SetDefaults_ResourceList(&a.Resources.Limits)
@@ -376,6 +383,12 @@ func SetObjectDefaults_Pod(in *corev1.Pod) {
 			if b.ValueFrom != nil {
 				if b.ValueFrom.FieldRef != nil {
 					SetDefaults_ObjectFieldSelector(b.ValueFrom.FieldRef)
+				}
+				if b.ValueFrom.FileKeyRef != nil {
+					if b.ValueFrom.FileKeyRef.Optional == nil {
+						var ptrVar1 bool = false
+						b.ValueFrom.FileKeyRef.Optional = &ptrVar1
+					}
 				}
 			}
 		}
@@ -445,6 +458,12 @@ func SetObjectDefaults_Pod(in *corev1.Pod) {
 				if b.ValueFrom.FieldRef != nil {
 					SetDefaults_ObjectFieldSelector(b.ValueFrom.FieldRef)
 				}
+				if b.ValueFrom.FileKeyRef != nil {
+					if b.ValueFrom.FileKeyRef.Optional == nil {
+						var ptrVar1 bool = false
+						b.ValueFrom.FileKeyRef.Optional = &ptrVar1
+					}
+				}
 			}
 		}
 		SetDefaults_ResourceList(&a.EphemeralContainerCommon.Resources.Limits)
@@ -499,6 +518,10 @@ func SetObjectDefaults_Pod(in *corev1.Pod) {
 		}
 	}
 	SetDefaults_ResourceList(&in.Spec.Overhead)
+	if in.Spec.Resources != nil {
+		SetDefaults_ResourceList(&in.Spec.Resources.Limits)
+		SetDefaults_ResourceList(&in.Spec.Resources.Requests)
+	}
 	for i := range in.Status.InitContainerStatuses {
 		a := &in.Status.InitContainerStatuses[i]
 		SetDefaults_ResourceList(&a.AllocatedResources)
@@ -523,6 +546,11 @@ func SetObjectDefaults_Pod(in *corev1.Pod) {
 			SetDefaults_ResourceList(&a.Resources.Requests)
 		}
 	}
+	SetDefaults_ResourceList(&in.Status.AllocatedResources)
+	if in.Status.Resources != nil {
+		SetDefaults_ResourceList(&in.Status.Resources.Limits)
+		SetDefaults_ResourceList(&in.Status.Resources.Requests)
+	}
 }
 
 func SetObjectDefaults_PodList(in *corev1.PodList) {
@@ -530,6 +558,10 @@ func SetObjectDefaults_PodList(in *corev1.PodList) {
 		a := &in.Items[i]
 		SetObjectDefaults_Pod(a)
 	}
+}
+
+func SetObjectDefaults_PodLogOptions(in *corev1.PodLogOptions) {
+	SetDefaults_PodLogOptions(in)
 }
 
 func SetObjectDefaults_PodStatusResult(in *corev1.PodStatusResult) {
@@ -556,6 +588,11 @@ func SetObjectDefaults_PodStatusResult(in *corev1.PodStatusResult) {
 			SetDefaults_ResourceList(&a.Resources.Limits)
 			SetDefaults_ResourceList(&a.Resources.Requests)
 		}
+	}
+	SetDefaults_ResourceList(&in.Status.AllocatedResources)
+	if in.Status.Resources != nil {
+		SetDefaults_ResourceList(&in.Status.Resources.Limits)
+		SetDefaults_ResourceList(&in.Status.Resources.Requests)
 	}
 }
 
@@ -664,6 +701,12 @@ func SetObjectDefaults_PodTemplate(in *corev1.PodTemplate) {
 				if b.ValueFrom.FieldRef != nil {
 					SetDefaults_ObjectFieldSelector(b.ValueFrom.FieldRef)
 				}
+				if b.ValueFrom.FileKeyRef != nil {
+					if b.ValueFrom.FileKeyRef.Optional == nil {
+						var ptrVar1 bool = false
+						b.ValueFrom.FileKeyRef.Optional = &ptrVar1
+					}
+				}
 			}
 		}
 		SetDefaults_ResourceList(&a.Resources.Limits)
@@ -731,6 +774,12 @@ func SetObjectDefaults_PodTemplate(in *corev1.PodTemplate) {
 			if b.ValueFrom != nil {
 				if b.ValueFrom.FieldRef != nil {
 					SetDefaults_ObjectFieldSelector(b.ValueFrom.FieldRef)
+				}
+				if b.ValueFrom.FileKeyRef != nil {
+					if b.ValueFrom.FileKeyRef.Optional == nil {
+						var ptrVar1 bool = false
+						b.ValueFrom.FileKeyRef.Optional = &ptrVar1
+					}
 				}
 			}
 		}
@@ -800,6 +849,12 @@ func SetObjectDefaults_PodTemplate(in *corev1.PodTemplate) {
 				if b.ValueFrom.FieldRef != nil {
 					SetDefaults_ObjectFieldSelector(b.ValueFrom.FieldRef)
 				}
+				if b.ValueFrom.FileKeyRef != nil {
+					if b.ValueFrom.FileKeyRef.Optional == nil {
+						var ptrVar1 bool = false
+						b.ValueFrom.FileKeyRef.Optional = &ptrVar1
+					}
+				}
 			}
 		}
 		SetDefaults_ResourceList(&a.EphemeralContainerCommon.Resources.Limits)
@@ -854,6 +909,10 @@ func SetObjectDefaults_PodTemplate(in *corev1.PodTemplate) {
 		}
 	}
 	SetDefaults_ResourceList(&in.Template.Spec.Overhead)
+	if in.Template.Spec.Resources != nil {
+		SetDefaults_ResourceList(&in.Template.Spec.Resources.Limits)
+		SetDefaults_ResourceList(&in.Template.Spec.Resources.Requests)
+	}
 }
 
 func SetObjectDefaults_PodTemplateList(in *corev1.PodTemplateList) {
@@ -865,6 +924,10 @@ func SetObjectDefaults_PodTemplateList(in *corev1.PodTemplateList) {
 
 func SetObjectDefaults_ReplicationController(in *corev1.ReplicationController) {
 	SetDefaults_ReplicationController(in)
+	if in.Spec.Replicas == nil {
+		var ptrVar1 int32 = 1
+		in.Spec.Replicas = &ptrVar1
+	}
 	if in.Spec.Template != nil {
 		SetDefaults_PodSpec(&in.Spec.Template.Spec)
 		for i := range in.Spec.Template.Spec.Volumes {
@@ -970,6 +1033,12 @@ func SetObjectDefaults_ReplicationController(in *corev1.ReplicationController) {
 					if b.ValueFrom.FieldRef != nil {
 						SetDefaults_ObjectFieldSelector(b.ValueFrom.FieldRef)
 					}
+					if b.ValueFrom.FileKeyRef != nil {
+						if b.ValueFrom.FileKeyRef.Optional == nil {
+							var ptrVar1 bool = false
+							b.ValueFrom.FileKeyRef.Optional = &ptrVar1
+						}
+					}
 				}
 			}
 			SetDefaults_ResourceList(&a.Resources.Limits)
@@ -1037,6 +1106,12 @@ func SetObjectDefaults_ReplicationController(in *corev1.ReplicationController) {
 				if b.ValueFrom != nil {
 					if b.ValueFrom.FieldRef != nil {
 						SetDefaults_ObjectFieldSelector(b.ValueFrom.FieldRef)
+					}
+					if b.ValueFrom.FileKeyRef != nil {
+						if b.ValueFrom.FileKeyRef.Optional == nil {
+							var ptrVar1 bool = false
+							b.ValueFrom.FileKeyRef.Optional = &ptrVar1
+						}
 					}
 				}
 			}
@@ -1106,6 +1181,12 @@ func SetObjectDefaults_ReplicationController(in *corev1.ReplicationController) {
 					if b.ValueFrom.FieldRef != nil {
 						SetDefaults_ObjectFieldSelector(b.ValueFrom.FieldRef)
 					}
+					if b.ValueFrom.FileKeyRef != nil {
+						if b.ValueFrom.FileKeyRef.Optional == nil {
+							var ptrVar1 bool = false
+							b.ValueFrom.FileKeyRef.Optional = &ptrVar1
+						}
+					}
 				}
 			}
 			SetDefaults_ResourceList(&a.EphemeralContainerCommon.Resources.Limits)
@@ -1160,6 +1241,10 @@ func SetObjectDefaults_ReplicationController(in *corev1.ReplicationController) {
 			}
 		}
 		SetDefaults_ResourceList(&in.Spec.Template.Spec.Overhead)
+		if in.Spec.Template.Spec.Resources != nil {
+			SetDefaults_ResourceList(&in.Spec.Template.Spec.Resources.Limits)
+			SetDefaults_ResourceList(&in.Spec.Template.Spec.Resources.Requests)
+		}
 	}
 }
 

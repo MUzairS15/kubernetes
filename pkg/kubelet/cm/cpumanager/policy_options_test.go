@@ -71,42 +71,30 @@ func TestPolicyOptionsAvailable(t *testing.T) {
 			expectedAvailable: false,
 		},
 		{
-			option:            FullPCPUsOnlyOption,
+			option:            AlignBySocketOption,
+			featureGate:       pkgfeatures.CPUManagerPolicyAlphaOptions,
+			featureGateEnable: true,
+			expectedAvailable: true,
+		},
+		{
+			option:            AlignBySocketOption,
+			featureGate:       pkgfeatures.CPUManagerPolicyBetaOptions,
+			featureGateEnable: true,
+			expectedAvailable: false,
+		},
+		{
+			option:            DistributeCPUsAcrossNUMAOption,
 			featureGate:       pkgfeatures.CPUManagerPolicyBetaOptions,
 			featureGateEnable: true,
 			expectedAvailable: true,
 		},
 		{
-			option:            FullPCPUsOnlyOption,
+			option:            DistributeCPUsAcrossNUMAOption,
 			featureGate:       pkgfeatures.CPUManagerPolicyBetaOptions,
 			featureGateEnable: false,
 			expectedAvailable: false,
 		},
 		{
-			option:            AlignBySocketOption,
-			featureGate:       pkgfeatures.CPUManagerPolicyAlphaOptions,
-			featureGateEnable: true,
-			expectedAvailable: true,
-		},
-		{
-			option:            AlignBySocketOption,
-			featureGate:       pkgfeatures.CPUManagerPolicyBetaOptions,
-			featureGateEnable: true,
-			expectedAvailable: false,
-		},
-		{
-			option:            DistributeCPUsAcrossNUMAOption,
-			featureGate:       pkgfeatures.CPUManagerPolicyAlphaOptions,
-			featureGateEnable: true,
-			expectedAvailable: true,
-		},
-		{
-			option:            DistributeCPUsAcrossNUMAOption,
-			featureGate:       pkgfeatures.CPUManagerPolicyBetaOptions,
-			featureGateEnable: true,
-			expectedAvailable: false,
-		},
-		{
 			option:            DistributeCPUsAcrossCoresOption,
 			featureGate:       pkgfeatures.CPUManagerPolicyAlphaOptions,
 			featureGateEnable: true,
@@ -117,6 +105,18 @@ func TestPolicyOptionsAvailable(t *testing.T) {
 			featureGate:       pkgfeatures.CPUManagerPolicyBetaOptions,
 			featureGateEnable: true,
 			expectedAvailable: false,
+		},
+		{
+			option:            PreferAlignByUnCoreCacheOption,
+			featureGate:       pkgfeatures.CPUManagerPolicyBetaOptions,
+			featureGateEnable: false,
+			expectedAvailable: false,
+		},
+		{
+			option:            PreferAlignByUnCoreCacheOption,
+			featureGate:       pkgfeatures.CPUManagerPolicyBetaOptions,
+			featureGateEnable: true,
+			expectedAvailable: true,
 		},
 	}
 	for _, testCase := range testCases {
@@ -126,6 +126,24 @@ func TestPolicyOptionsAvailable(t *testing.T) {
 			isEnabled := (err == nil)
 			if isEnabled != testCase.expectedAvailable {
 				t.Errorf("option %q available got=%v expected=%v", testCase.option, isEnabled, testCase.expectedAvailable)
+			}
+		})
+	}
+}
+
+func TestPolicyOptionsAlwaysAvailableOnceGA(t *testing.T) {
+	options := []string{
+		FullPCPUsOnlyOption,
+		StrictCPUReservationOption,
+	}
+	for _, option := range options {
+		t.Run(option, func(t *testing.T) {
+			featuregatetesting.SetFeatureGatesDuringTest(t, utilfeature.DefaultFeatureGate, featuregatetesting.FeatureOverrides{
+				pkgfeatures.CPUManagerPolicyAlphaOptions: false,
+				pkgfeatures.CPUManagerPolicyBetaOptions:  false,
+			})
+			if err := CheckPolicyOptionAvailable(option); err != nil {
+				t.Errorf("option %q should be available even with all featuregate disabled", option)
 			}
 		})
 	}
@@ -226,11 +244,56 @@ func TestPolicyOptionsCompatibility(t *testing.T) {
 			expectedErr: false,
 		},
 		{
+			description: "PreferAlignByUnCoreCache and StrictCPUReservation set to true",
+			featureGate: pkgfeatures.CPUManagerPolicyAlphaOptions,
+			policyOptions: map[string]string{
+				PreferAlignByUnCoreCacheOption: "true",
+				StrictCPUReservationOption:     "true",
+			},
+			expectedErr: false,
+		},
+		{
+			description: "PreferAlignByUnCoreCache and FullPCPUsOnly set to true",
+			featureGate: pkgfeatures.CPUManagerPolicyAlphaOptions,
+			policyOptions: map[string]string{
+				PreferAlignByUnCoreCacheOption: "true",
+				FullPCPUsOnlyOption:            "true",
+			},
+			expectedErr: false,
+		},
+		{
+			description: "PreferAlignByUnCoreCache and AlignBySocket set to true",
+			featureGate: pkgfeatures.CPUManagerPolicyAlphaOptions,
+			policyOptions: map[string]string{
+				PreferAlignByUnCoreCacheOption: "true",
+				AlignBySocketOption:            "true",
+			},
+			expectedErr: false,
+		},
+		{
 			description: "FullPhysicalCPUsOnly and DistributeCPUsAcrossCores options can not coexist",
 			featureGate: pkgfeatures.CPUManagerPolicyAlphaOptions,
 			policyOptions: map[string]string{
 				FullPCPUsOnlyOption:             "true",
 				DistributeCPUsAcrossCoresOption: "true",
+			},
+			expectedErr: true,
+		},
+		{
+			description: "PreferAlignByUnCoreCache and DistributeCPUsAcrossCores options can not coexist",
+			featureGate: pkgfeatures.CPUManagerPolicyAlphaOptions,
+			policyOptions: map[string]string{
+				PreferAlignByUnCoreCacheOption:  "true",
+				DistributeCPUsAcrossCoresOption: "true",
+			},
+			expectedErr: true,
+		},
+		{
+			description: "PreferAlignByUnCoreCache and DistributeCPUsAcrossNUMA options can not coexist",
+			featureGate: pkgfeatures.CPUManagerPolicyAlphaOptions,
+			policyOptions: map[string]string{
+				PreferAlignByUnCoreCacheOption: "true",
+				DistributeCPUsAcrossNUMAOption: "true",
 			},
 			expectedErr: true,
 		},

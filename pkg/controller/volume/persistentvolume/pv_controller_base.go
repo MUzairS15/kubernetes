@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	v1 "k8s.io/api/core/v1"
@@ -296,8 +297,6 @@ func (ctrl *PersistentVolumeController) deleteClaim(ctx context.Context, claim *
 // Run starts all of this controller's control loops
 func (ctrl *PersistentVolumeController) Run(ctx context.Context) {
 	defer utilruntime.HandleCrash()
-	defer ctrl.claimQueue.ShutDown()
-	defer ctrl.volumeQueue.ShutDown()
 
 	// Start events processing pipeline.
 	ctrl.eventBroadcaster.StartStructuredLogging(3)
@@ -306,20 +305,31 @@ func (ctrl *PersistentVolumeController) Run(ctx context.Context) {
 
 	logger := klog.FromContext(ctx)
 	logger.Info("Starting persistent volume controller")
-	defer logger.Info("Shutting down persistent volume controller")
 
-	if !cache.WaitForNamedCacheSync("persistent volume", ctx.Done(), ctrl.volumeListerSynced, ctrl.claimListerSynced, ctrl.classListerSynced, ctrl.podListerSynced, ctrl.NodeListerSynced) {
+	var wg sync.WaitGroup
+	defer func() {
+		logger.Info("Shutting down persistent volume controller")
+		ctrl.claimQueue.ShutDown()
+		ctrl.volumeQueue.ShutDown()
+		wg.Wait()
+	}()
+
+	if !cache.WaitForNamedCacheSyncWithContext(ctx, ctrl.volumeListerSynced, ctrl.claimListerSynced, ctrl.classListerSynced, ctrl.podListerSynced, ctrl.NodeListerSynced) {
 		return
 	}
 
 	ctrl.initializeCaches(logger, ctrl.volumeLister, ctrl.claimLister)
-
-	go wait.Until(func() { ctrl.resync(ctx) }, ctrl.resyncPeriod, ctx.Done())
-	go wait.UntilWithContext(ctx, ctrl.volumeWorker, time.Second)
-	go wait.UntilWithContext(ctx, ctrl.claimWorker, time.Second)
-
 	metrics.Register(ctrl.volumes.store, ctrl.claims, &ctrl.volumePluginMgr)
 
+	wg.Go(func() {
+		wait.Until(func() { ctrl.resync(ctx) }, ctrl.resyncPeriod, ctx.Done())
+	})
+	wg.Go(func() {
+		wait.UntilWithContext(ctx, ctrl.volumeWorker, time.Second)
+	})
+	wg.Go(func() {
+		wait.UntilWithContext(ctx, ctrl.claimWorker, time.Second)
+	})
 	<-ctx.Done()
 }
 
@@ -604,22 +614,30 @@ func (ctrl *PersistentVolumeController) resync(ctx context.Context) {
 	logger := klog.FromContext(ctx)
 	logger.V(4).Info("Resyncing PV controller")
 
-	pvcs, err := ctrl.claimLister.List(labels.NewSelector())
-	if err != nil {
-		logger.Info("Cannot list claims", "err", err)
-		return
-	}
-	for _, pvc := range pvcs {
-		ctrl.enqueueWork(ctx, ctrl.claimQueue, pvc)
+	if ctrl.claimQueue.Len() > 0 {
+		logger.V(4).Info("Resync of claims skipped because queue is not empty", "queueLength", ctrl.claimQueue.Len())
+	} else {
+		pvcs, err := ctrl.claimLister.List(labels.NewSelector())
+		if err != nil {
+			logger.Info("Cannot list claims", "err", err)
+			return
+		}
+		for _, pvc := range pvcs {
+			ctrl.enqueueWork(ctx, ctrl.claimQueue, pvc)
+		}
 	}
 
-	pvs, err := ctrl.volumeLister.List(labels.NewSelector())
-	if err != nil {
-		logger.Info("Cannot list persistent volumes", "err", err)
-		return
-	}
-	for _, pv := range pvs {
-		ctrl.enqueueWork(ctx, ctrl.volumeQueue, pv)
+	if ctrl.volumeQueue.Len() > 0 {
+		logger.V(4).Info("Resync of volumes skipped because queue is not empty", "queueLength", ctrl.volumeQueue.Len())
+	} else {
+		pvs, err := ctrl.volumeLister.List(labels.NewSelector())
+		if err != nil {
+			logger.Info("Cannot list persistent volumes", "err", err)
+			return
+		}
+		for _, pv := range pvs {
+			ctrl.enqueueWork(ctx, ctrl.volumeQueue, pv)
+		}
 	}
 }
 

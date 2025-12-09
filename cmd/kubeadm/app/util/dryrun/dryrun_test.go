@@ -36,7 +36,7 @@ func TestPrintDryRunFiles(t *testing.T) {
 	}()
 	fileContents := "apiVersion: kubeadm.k8s.io/unknownVersion"
 	filename := "testfile"
-	cfgPath := filepath.Join(tmpdir, filename)
+	cfgPath := filepath.ToSlash(filepath.Join(tmpdir, filename))
 	err = os.WriteFile(cfgPath, []byte(fileContents), 0644)
 	if err != nil {
 		t.Fatalf("Couldn't write context to file: %v", err)
@@ -79,7 +79,7 @@ func TestPrintDryRunFiles(t *testing.T) {
 				},
 			},
 			wantW: "[dryrun] Would write file \"" + cfgPath + "\" with content:\n" +
-				"	apiVersion: kubeadm.k8s.io/unknownVersion\n",
+				"apiVersion: kubeadm.k8s.io/unknownVersion",
 			wantErr: false,
 		},
 	}
@@ -91,7 +91,7 @@ func TestPrintDryRunFiles(t *testing.T) {
 				return
 			}
 			if gotW := w.String(); gotW != tt.wantW {
-				t.Errorf("output: %v, expected output: %v", gotW, tt.wantW)
+				t.Errorf("\noutput: %q\nexpected output: %q", gotW, tt.wantW)
 			}
 		})
 	}

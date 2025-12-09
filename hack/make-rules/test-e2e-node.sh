@@ -18,7 +18,6 @@ KUBE_ROOT=$(dirname "${BASH_SOURCE[0]}")/../..
 source "${KUBE_ROOT}/hack/lib/init.sh"
 
 kube::golang::setup_env
-kube::golang::setup_gomaxprocs
 
 # start the cache mutation detector by default so that cache mutators will be found
 KUBE_CACHE_MUTATION_DETECTOR="${KUBE_CACHE_MUTATION_DETECTOR:-true}"
@@ -29,7 +28,12 @@ KUBE_PANIC_WATCH_DECODE_ERROR="${KUBE_PANIC_WATCH_DECODE_ERROR:-true}"
 export KUBE_PANIC_WATCH_DECODE_ERROR
 
 focus=${FOCUS:-""}
-skip=${SKIP-"\[Flaky\]|\[Slow\]|\[Serial\]"}
+label_filter=${LABEL_FILTER:-""}
+if [ -n "${label_filter}" ]; then
+  skip=${SKIP:-""} # No default skip when LABEL_FILTER is set.
+else
+  skip=${SKIP-"\[Flaky\]|\[Slow\]|\[Serial\]"}
+fi
 # The number of tests that can run in parallel depends on what tests
 # are running and on the size of the node. Too many, and tests will
 # fail due to resource contention. 8 is a reasonable default for a
@@ -77,6 +81,10 @@ fi
 
 if [[ ${skip} != "" ]]; then
   ginkgoflags="${ginkgoflags} -skip=\"${skip}\" "
+fi
+
+if [[ ${label_filter} != "" ]]; then
+  ginkgoflags="${ginkgoflags} --label-filter=\"${label_filter}\" "
 fi
 
 if [[ ${run_until_failure} == "true" ]]; then
@@ -210,7 +218,7 @@ if [ "${remote}" = true ] && [ "${remote_mode}" = gce ] ; then
   go run test/e2e_node/runner/remote/run_remote.go  --vmodule=*=4 --ssh-env="gce" \
     --zone="${zone}" --project="${project}" --gubernator="${gubernator}" \
     --hosts="${hosts}" --images="${images}" --cleanup="${cleanup}" \
-    --results-dir="${artifacts}" --ginkgo-flags="${ginkgoflags}" --runtime-config="${runtime_config}" \
+    --results-dir="${artifacts}" --ginkgo-flags="${ginkgoflags}" \
     --image-project="${image_project}" --instance-name-prefix="${instance_prefix}" \
     --delete-instances="${delete_instances}" --test_args="${test_args}" --instance-metadata="${metadata}" \
     --image-config-file="${image_config_file}" --system-spec-name="${system_spec_name}" \

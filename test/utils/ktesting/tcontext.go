@@ -21,6 +21,8 @@ import (
 	"flag"
 	"fmt"
 	"strings"
+	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/onsi/gomega"
@@ -74,6 +76,47 @@ const CleanupGracePeriod = 5 * time.Second
 type TContext interface {
 	context.Context
 	TB
+
+	// Parallel signals that this test is to be run in parallel with (and
+	// only with) other parallel tests. In other words, it needs to be
+	// called in each test which is meant to run in parallel.
+	//
+	// Only supported in Go unit tests. When such a test is run multiple
+	// times due to use of -test.count or -test.cpu, multiple instances of
+	// a single test never run in parallel with each other.
+	Parallel()
+
+	// Run runs f as a subtest of t called name. It blocks until f returns or
+	// calls t.Parallel to become a parallel test.
+	//
+	// Only supported in Go unit tests or benchmarks. It fails the current
+	// test when called elsewhere.
+	Run(name string, f func(tCtx TContext)) bool
+
+	// SyncTest uses [synctest.Test] to execute the callback inside a bubble.
+	// Creates a new subtest if the name is non-empty, otherwise it creates
+	// the bubble directly in the current test context.
+	//
+	// Only works in Go unit tests.
+	SyncTest(name string, f func(tCtx TContext)) bool
+
+	// IsSyncTest returns true if the context was created by SyncTest.
+	//
+	// Inside such a context, Wait is usable. This can be used in
+	// code which runs inside synctest bubbles and outside:
+	// - Inside a bubble, Wait can be used to block until
+	//   background activity has settled down (= "durably blocked").
+	//   Eventually and Consistently both call Wait and then check
+	//   the condition.
+	// - Outside, polling or some synchronization mechanism has to be used.
+	IsSyncTest() bool
+
+	// Wait calls [synctest.Wait] and thus ensures that all background
+	// activity has settled down (= "durably blocked").
+	//
+	// Only works inside a bubble started by SyncTest (can be checked with
+	// IsSyncTest), panics elsewhere.
+	Wait()
 
 	// Cancel can be invoked to cancel the context before the test is completed.
 	// Tests which use the context to control goroutines and then wait for
@@ -165,6 +208,7 @@ type TContext interface {
 	// - CleanupCtx
 	// - Expect
 	// - ExpectNoError
+	// - Run
 	// - Logger
 	//
 	// Usually these methods would be stand-alone functions with a TContext
@@ -241,45 +285,8 @@ func Init(tb TB, opts ...InitOption) TContext {
 
 	ctx := interruptCtx
 	if c.PerTestOutput {
-		config := ktesting.NewConfig(
-			ktesting.AnyToString(func(v interface{}) string {
-				// For basic types where the string
-				// representation is "obvious" we use
-				// fmt.Sprintf because format.Object always
-				// adds a <"type"> prefix, which is too long
-				// for simple values.
-				switch v := v.(type) {
-				case int, int32, int64, uint, uint32, uint64, float32, float64, bool:
-					return fmt.Sprintf("%v", v)
-				case string:
-					return v
-				default:
-					return strings.TrimSpace(format.Object(v, 1))
-				}
-			}),
-			ktesting.VerbosityFlagName("v"),
-			ktesting.VModuleFlagName("vmodule"),
-			ktesting.BufferLogs(c.BufferLogs),
-		)
-
-		// Copy klog settings instead of making the ktesting logger
-		// configurable directly.
-		var fs flag.FlagSet
-		config.AddFlags(&fs)
-		for _, name := range []string{"v", "vmodule"} {
-			from := flag.CommandLine.Lookup(name)
-			to := fs.Lookup(name)
-			if err := to.Value.Set(from.Value.String()); err != nil {
-				panic(err)
-			}
-		}
-
-		// Ensure consistent logging: this klog.Logger writes to tb, adding the
-		// date/time header, and our own wrapper emulates that behavior for
-		// Log/Logf/...
-		logger := ktesting.NewLogger(tb, config)
+		logger := newLogger(tb, c.BufferLogs)
 		ctx = klog.NewContext(interruptCtx, logger)
-
 		tb = withKlogHeader(tb)
 	}
 
@@ -296,7 +303,52 @@ func Init(tb TB, opts ...InitOption) TContext {
 			return tCtx
 		}
 	}
-	return WithCancel(InitCtx(ctx, tb))
+	tCtx := WithCancel(InitCtx(ctx, tb))
+	tCtx.Cleanup(func() {
+		tCtx.Cancel(cleanupErr(tCtx.Name()).Error())
+	})
+	return tCtx
+}
+
+func newLogger(tb TB, bufferLogs bool) klog.Logger {
+	config := ktesting.NewConfig(
+		ktesting.AnyToString(func(v interface{}) string {
+			// For basic types where the string
+			// representation is "obvious" we use
+			// fmt.Sprintf because format.Object always
+			// adds a <"type"> prefix, which is too long
+			// for simple values.
+			switch v := v.(type) {
+			case int, int32, int64, uint, uint32, uint64, float32, float64, bool:
+				return fmt.Sprintf("%v", v)
+			case string:
+				return v
+			default:
+				return strings.TrimSpace(format.Object(v, 1))
+			}
+		}),
+		ktesting.VerbosityFlagName("v"),
+		ktesting.VModuleFlagName("vmodule"),
+		ktesting.BufferLogs(bufferLogs),
+	)
+
+	// Copy klog settings instead of making the ktesting logger
+	// configurable directly.
+	var fs flag.FlagSet
+	config.AddFlags(&fs)
+	for _, name := range []string{"v", "vmodule"} {
+		from := flag.CommandLine.Lookup(name)
+		to := fs.Lookup(name)
+		if err := to.Value.Set(from.Value.String()); err != nil {
+			panic(err)
+		}
+	}
+
+	// Ensure consistent logging: this klog.Logger writes to tb, adding the
+	// date/time header, and our own wrapper emulates that behavior for
+	// Log/Logf/...
+	logger := ktesting.NewLogger(tb, config)
+	return logger
 }
 
 type InitOption = initoption.InitOption
@@ -327,9 +379,14 @@ func InitCtx(ctx context.Context, tb TB, _ ...InitOption) TContext {
 //	       ...
 //	   })
 //
-// WithTB sets up cancellation for the sub-test.
+// WithTB sets up cancellation for the sub-test and uses per-test output.
+//
+// A simpler API is to use TContext.Run as replacement
+// for [testing.T.Run].
 func WithTB(parentCtx TContext, tb TB) TContext {
-	tCtx := InitCtx(parentCtx, tb)
+	// TODO: honor the initial settings for logging.
+	tCtx := InitCtx(klog.NewContext(parentCtx, newLogger(tb, false /* don't buffer log output */)), withKlogHeader(tb))
+
 	tCtx = WithCancel(tCtx)
 	tCtx = WithClients(tCtx,
 		parentCtx.RESTConfig(),
@@ -339,6 +396,53 @@ func WithTB(parentCtx TContext, tb TB) TContext {
 		parentCtx.APIExtensions(),
 	)
 	return tCtx
+}
+
+// run implements the different Run and SyncTest methods. It's not an exported
+// method because tCtx.Run is more discoverable (same usage as
+// with normal Go).
+func run(tCtx TContext, name string, syncTest bool, cb func(tCtx TContext)) bool {
+	tCtx.Helper()
+	switch tb := tCtx.TB().(type) {
+	case *testing.T:
+		if syncTest {
+			f := func(t *testing.T) {
+				// We must not propagate the parent's
+				// cancellation channel into the bubble,
+				// it causes "panic: receive on synctest channel from outside bubble".
+				//
+				// Sync tests shouldn't need the overall suite timeout,
+				// so this seems okay.
+				cb(synctestContext{TContext: WithTB(WithoutCancel(tCtx), t)})
+			}
+			if name != "" {
+				return tb.Run(name, func(t *testing.T) { synctest.Test(t, f) })
+			}
+			synctest.Test(tb, f)
+			return true
+		}
+		return tb.Run(name, func(t *testing.T) { cb(WithTB(tCtx, t)) })
+	case *testing.B:
+		if !syncTest {
+			return tb.Run(name, func(b *testing.B) { cb(WithTB(tCtx, b)) })
+		}
+	}
+
+	what := "Run"
+	if syncTest {
+		what = "SyncTest"
+	}
+	tCtx.Fatalf("%s not implemented, underlying %T does not support it", what, tCtx.TB())
+
+	return false
+}
+
+type synctestContext struct {
+	TContext
+}
+
+func (s synctestContext) IsSyncTest() bool {
+	return true
 }
 
 // WithContext constructs a new TContext with a different Context instance.
@@ -379,6 +483,12 @@ type tContext struct {
 // between field and method in tContext.
 type testingTB struct {
 	TB
+}
+
+func (tCtx tContext) Parallel() {
+	if tb, ok := tCtx.TB().(interface{ Parallel() }); ok {
+		tb.Parallel()
+	}
 }
 
 func (tCtx tContext) Cancel(cause string) {
@@ -422,6 +532,22 @@ func cleanupCtx(tCtx TContext, cb func(TContext)) {
 		childCtx := WithContext(tCtx, context.WithoutCancel(tCtx))
 		cb(childCtx)
 	})
+}
+
+func (cCtx tContext) Run(name string, cb func(tCtx TContext)) bool {
+	return run(cCtx, name, false, cb)
+}
+
+func (cCtx tContext) SyncTest(name string, cb func(tCtx TContext)) bool {
+	return run(cCtx, name, true, cb)
+}
+
+func (cCtx tContext) IsSyncTest() bool {
+	return false
+}
+
+func (cCtx tContext) Wait() {
+	synctest.Wait()
 }
 
 func (tCtx tContext) Logger() klog.Logger {
